@@ -76,7 +76,18 @@
     ]
   },
   "overrides": {
-    "typescript": "$typescript"
+    "typescript": "$typescript",
+    "tar": "^8.1.0",
+    "nyc": {
+      "glob": "^14.0.7",
+      "rimraf": {
+        "glob": "^14.0.7"
+      },
+      "test-exclude": {
+        "glob": "^14.0.7",
+        "minimatch": "^11.0.10"
+      }
+    }
   },
   "allowScripts": {
     "esbuild": false,
