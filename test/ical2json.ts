@@ -129,6 +129,87 @@ test('round-trip parameterized property', (t) => {
   t.deepEqual(convert(output), convert(input));
 });
 
+test('quoted parameter values containing colons and semicolons', (t) => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'ATTENDEE;CN="Doe: John";ROLE=REQ-PARTICIPANT:mailto:j@x.com',
+    'DESCRIPTION;ALTREP="http://example.com/d.html":See link',
+    'DTSTART;TZID="+02:00":20260101T100000',
+    'ORGANIZER;CN="Smith; Jane: Lead":mailto:s@x.com',
+    'SUMMARY:Say "hi": ok',
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+
+  const result = convert(ics);
+  const event = (
+    (result.VCALENDAR as IcalObject[])[0].VEVENT as IcalObject[]
+  )[0];
+
+  t.deepEqual(event, {
+    ATTENDEE: {
+      _: 'mailto:j@x.com',
+      CN: '"Doe: John"',
+      ROLE: 'REQ-PARTICIPANT',
+    },
+    DESCRIPTION: {
+      _: 'See link',
+      ALTREP: '"http://example.com/d.html"',
+    },
+    DTSTART: {
+      _: '20260101T100000',
+      TZID: '"+02:00"',
+    },
+    ORGANIZER: {
+      _: 'mailto:s@x.com',
+      CN: '"Smith; Jane: Lead"',
+    },
+    SUMMARY: 'Say "hi": ok',
+  });
+
+  t.deepEqual(convert(revert(result)), result);
+});
+
+test('list of quoted parameter values', (t) => {
+  const result = convert(
+    'ATTENDEE;DELEGATED-FROM="mailto:a@x.com","mailto:b@x.com":mailto:c@x.com'
+  );
+
+  t.deepEqual(result.ATTENDEE, {
+    _: 'mailto:c@x.com',
+    'DELEGATED-FROM': '"mailto:a@x.com","mailto:b@x.com"',
+  });
+});
+
+test('line without an unquoted colon is not dropped', (t) => {
+  const result = convert('SUMMARY:Lunch\r\nATTENDEE;CN="Doe: John"\r\n ;X=1:v');
+
+  t.is(result.SUMMARY, 'Lunch');
+  t.truthy(result.ATTENDEE);
+});
+
+test('stray quotes do not change how a line is split', (t) => {
+  const result = convert(
+    [
+      'A;P=5" tubo:valor',
+      'B;CN=Bob 6" Smith;ROLE=CHAIR:mailto:b@x.com',
+      'C;P=5";Q=6":valor',
+      'D;P=5" tubo:he said "a: b"',
+      'E;CN="Bob;ROLE=CHAIR:say "a: b"',
+    ].join('\r\n')
+  );
+
+  t.deepEqual(result, {
+    A: {_: 'valor', P: '5" tubo'},
+    B: {_: 'mailto:b@x.com', CN: 'Bob 6" Smith', ROLE: 'CHAIR'},
+    C: {_: 'valor', P: '5"', Q: '6"'},
+    D: {_: 'he said "a: b"', P: '5" tubo'},
+    E: {_: 'say "a: b"', CN: '"Bob', ROLE: 'CHAIR'},
+  });
+});
+
 test('RFC example 1', (t) => {
   const eventString =
     'BEGIN:VCALENDAR\nPRODID:-//xyz Corp//NONSGML PDA Calendar Version 1.0//EN\nVERSION:2.0\nBEGIN:VEVENT\nDTSTAMP:19960704T120000Z\nUID:uid1@example.com\nORGANIZER:mailto:jsmith@example.com\nDTSTART:19960918T143000Z\nDTEND:19960920T220000Z\nSTATUS:CONFIRMED\nCATEGORIES:CONFERENCE\nSUMMARY:Networld+Interop Conference\nDESCRIPTION:Networld+Interop Conference\n  and Exhibit\n  Atlanta World Congress Center\n  Atlanta, Georgia\nEND:VEVENT\nEND:VCALENDAR';

@@ -6,6 +6,7 @@ import {
   EQUAL,
   MULTI_VALUE_PROPERTIES,
   NEW_LINE,
+  QUOTED_PARAM_VALUE,
   SEMICOLON,
   SPACE,
 } from './constants.js';
@@ -17,6 +18,24 @@ export interface IcalParam {
 
 export interface IcalObject {
   [key: string]: string | string[] | IcalObject[] | IcalParam | IcalParam[];
+}
+
+// Same length as the input, so positions in the result apply to the input
+function maskQuotedParams(input: string): string {
+  return input.replace(QUOTED_PARAM_VALUE, (quoted) =>
+    '_'.repeat(quoted.length)
+  );
+}
+
+function splitParams(input: string): string[] {
+  let start = 0;
+  return maskQuotedParams(input)
+    .split(SEMICOLON)
+    .map((masked) => {
+      const segment = input.substring(start, start + masked.length);
+      start += masked.length + 1;
+      return segment;
+    });
 }
 
 /**
@@ -59,7 +78,11 @@ function convert(source: string): IcalObject {
         currentObj[currentKey] += line.substring(1);
       }
     } else {
-      const splitAt = line.indexOf(COLON);
+      let splitAt = maskQuotedParams(line).indexOf(COLON);
+      if (splitAt < 0) {
+        // Every colon is quoted, e.g. the line is folded before the separator
+        splitAt = line.indexOf(COLON);
+      }
 
       if (splitAt < 0) {
         continue;
@@ -84,9 +107,8 @@ function convert(source: string): IcalObject {
           parentObj = parents.pop() as IcalObject;
           break;
         default: {
-          const semicolonAt = currentKey.indexOf(SEMICOLON);
-          if (semicolonAt >= 0) {
-            const segments = currentKey.split(SEMICOLON);
+          const segments = splitParams(currentKey);
+          if (segments.length > 1) {
             currentKey = segments[0];
             const param: IcalParam = {_: currentValue};
             for (let j = 1; j < segments.length; j++) {

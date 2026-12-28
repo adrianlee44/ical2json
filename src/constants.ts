@@ -8,6 +8,10 @@ export const SEMICOLON = ';';
 export const SPACE = ' ';
 export const EQUAL = '=';
 
+// A well-formed quoted parameter value (RFC 5545 §3.2): it opens right after
+// "=" or "," and closes right before a delimiter. Stray quotes do not match.
+export const QUOTED_PARAM_VALUE = /(?<=[=,])"[^"]*"(?=[;:,]|$)/g;
+
 // RFC 5545 §3.1 recommends folding content lines at 75 octets.
 // https://datatracker.ietf.org/doc/html/rfc5545#section-3.1
 export const CONTENT_LINE_LENGTH_FOLDED = 75;
