@@ -72,7 +72,7 @@
   },
   "overrides": {
     "typescript": "$typescript",
-    "tar": "^8.1.0",
+    "tar": "^8.2.3",
     "c8": {
       "test-exclude": {
         "glob": "^14.0.7",
